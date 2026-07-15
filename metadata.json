@@ -1,0 +1,6 @@
+{
+  "name": "EduQuest Homework Portal",
+  "description": "A full-stack student homework portal for class 11-12 students with AI-powered practice and homework question generation from uploaded PDFs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,2051 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EduQuest - Student Homework Portal</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+              mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+            }
+          }
+        }
+      }
+    </script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- Supabase JS Client CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Supabase Config File fallback -->
+    <script src="/supabase-config.js" type="module"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom CSS Styles -->
+    <style>
+      /* Custom scrollbars */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #f1f5f9;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 9999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased">
+
+    <!-- TOP ALERT BANNER FOR CONFIG / SANDBOX STATUS -->
+    <div id="sandbox-banner" class="bg-amber-50 border-b border-amber-200 text-amber-800 px-4 py-2 text-sm flex flex-wrap justify-between items-center gap-2">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+        <span>
+          <strong>Sandbox Demo Mode</strong> is active (using browser storage). 
+          To connect your real database, update <code class="font-mono bg-amber-100 px-1 rounded text-xs text-amber-950">supabase-config.js</code> or configure keys here.
+        </span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="toggleConfigModal(true)" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded text-xs font-semibold shadow transition duration-150">
+          Configure Supabase
+        </button>
+        <button onclick="dismissSandboxBanner()" class="text-amber-500 hover:text-amber-700">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <main id="app-viewport" class="flex-1 flex flex-col">
+      
+      <!-- LOADING SCREEN -->
+      <div id="view-loading" class="flex-1 flex flex-col justify-center items-center py-20">
+        <div class="w-12 h-12 border-4 border-slate-200 border-t-indigo-600 rounded-full animate-spin mb-4"></div>
+        <p class="text-slate-500 font-medium">Initializing EduQuest...</p>
+      </div>
+
+      <!-- AUTH SCREEN -->
+      <div id="view-auth" class="hidden flex-1 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-100">
+        <div class="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200/60 p-8 space-y-6">
+          <div class="text-center">
+            <div class="inline-flex p-3 bg-blue-50 text-blue-600 rounded-xl mb-3">
+              <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">EduQuest Portal</h1>
+            <p class="text-slate-500 text-sm mt-1">Class 11-12 Homework & AI Question Hub</p>
+          </div>
+
+          <!-- Auth Toggles -->
+          <div class="flex border-b border-slate-100">
+            <button id="tab-login" onclick="switchAuthTab('login')" class="flex-1 pb-3 text-sm font-semibold text-blue-600 border-b-2 border-blue-600">
+              Sign In
+            </button>
+            <button id="tab-signup" onclick="switchAuthTab('signup')" class="flex-1 pb-3 text-sm font-semibold text-slate-400 border-b-2 border-transparent hover:text-slate-600">
+              Register Account
+            </button>
+          </div>
+
+          <!-- Auth Form -->
+          <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Email Address</label>
+              <input type="email" id="auth-email" required class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition text-sm" placeholder="you@school.edu">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Password</label>
+              <input type="password" id="auth-password" required minlength="6" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition text-sm" placeholder="••••••••">
+            </div>
+
+            <!-- Signup-Only Fields (Hidden in login) -->
+            <div id="signup-fields" class="hidden space-y-4 border-t border-slate-100 pt-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Select Role</label>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="flex items-center justify-between p-3 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+                    <span class="flex items-center gap-2">
+                      <i data-lucide="book-open" class="w-4 h-4 text-blue-500"></i>
+                      <span class="text-xs font-semibold text-slate-700">Student</span>
+                    </span>
+                    <input type="radio" name="signup-role" value="student" checked onchange="toggleSignupRoleFields()" class="text-blue-600 focus:ring-blue-500">
+                  </label>
+                  <label class="flex items-center justify-between p-3 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+                    <span class="flex items-center gap-2">
+                      <i data-lucide="shield-check" class="w-4 h-4 text-blue-500"></i>
+                      <span class="text-xs font-semibold text-slate-700">Teacher / Admin</span>
+                    </span>
+                    <input type="radio" name="signup-role" value="admin" onchange="toggleSignupRoleFields()" class="text-blue-600 focus:ring-blue-500">
+                  </label>
+                </div>
+              </div>
+
+              <!-- Student Class & Section -->
+              <div id="student-only-fields" class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Class</label>
+                  <select id="signup-class" class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                    <option value="11">Class 11</option>
+                    <option value="12">Class 12</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Section</label>
+                  <select id="signup-section" class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                    <option value="C">Section C</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Error Notification -->
+            <div id="auth-error" class="hidden bg-red-50 border border-red-100 text-red-700 p-3 rounded-lg text-xs font-medium flex items-center gap-2">
+              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+              <span id="auth-error-msg">Incorrect username or password.</span>
+            </div>
+
+            <button type="submit" id="btn-auth-submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg shadow-md hover:shadow-lg transition duration-150 flex justify-center items-center gap-2 text-sm">
+              <span>Sign In</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </form>
+
+          <!-- Sandbox Direct Access -->
+          <div class="border-t border-slate-100 pt-4 flex flex-col gap-2">
+            <span class="text-slate-400 text-[11px] text-center uppercase tracking-widest font-semibold">Instant Sandbox Access</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="loginMockUser('student')" class="bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold py-2 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1.5">
+                <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                <span>Mock Student</span>
+              </button>
+              <button onclick="loginMockUser('admin')" class="bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold py-2 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1.5">
+                <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+                <span>Mock Teacher</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PORTAL SHELL CONTAINER (For logged-in users) -->
+      <div id="view-portal" class="hidden flex-1 flex flex-col md:flex-row min-h-0 bg-slate-50">
+        
+        <!-- SIDEBAR NAVIGATION -->
+        <aside class="w-full md:w-64 bg-white text-slate-900 flex flex-col shrink-0 border-r border-slate-200">
+          <!-- Workspace Header -->
+          <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="p-1.5 bg-blue-600 rounded-lg text-white">
+                <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="font-bold tracking-tight text-sm text-slate-800">EduQuest</h2>
+                <p id="nav-role-badge" class="text-[10px] uppercase font-semibold tracking-wider text-blue-600">Student Portal</p>
+              </div>
+            </div>
+            <!-- Mobile Toggle menu if needed, but we keep sidebar layout clean -->
+          </div>
+
+          <!-- Logged in User Widget -->
+          <div class="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm">
+              <span id="user-initials">U</span>
+            </div>
+            <div class="min-w-0">
+              <p id="user-name" class="font-semibold text-xs text-slate-800 truncate">user@school.edu</p>
+              <p id="user-details" class="text-[10px] text-slate-500 font-mono">Class 11 - Sec A</p>
+            </div>
+          </div>
+
+          <!-- Navigation Links -->
+          <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+            <!-- Student Links -->
+            <div id="nav-student-links" class="space-y-1">
+              <button id="link-student-dashboard" onclick="switchPortalTab('student-dashboard')" class="w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg text-blue-700 bg-blue-50 transition">
+                <i data-lucide="layout-dashboard" class="w-4 h-4 text-blue-600"></i>
+                <span>My Assignments</span>
+              </button>
+            </div>
+
+            <!-- Admin Links -->
+            <div id="nav-admin-links" class="hidden space-y-1">
+              <button id="link-admin-dashboard" onclick="switchPortalTab('admin-dashboard')" class="w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition">
+                <i data-lucide="clipboard-list" class="w-4 h-4 text-slate-400"></i>
+                <span>Manage Submissions</span>
+              </button>
+              <button id="link-admin-assignments" onclick="switchPortalTab('admin-create')" class="w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-slate-400"></i>
+                <span>Create Assignment</span>
+              </button>
+            </div>
+          </nav>
+
+          <!-- Footer/Logout -->
+          <div class="p-4 border-t border-slate-100 mt-auto flex flex-col gap-2">
+            <button onclick="handleLogout()" class="w-full flex items-center justify-center gap-2 bg-slate-50 hover:bg-red-50 hover:text-red-600 hover:border-red-100 text-slate-600 py-2 px-4 rounded-lg text-xs font-medium border border-slate-200 transition">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- PORTAL WORKSPACE (DASHBOARDS) -->
+        <div class="flex-1 flex flex-col overflow-y-auto min-w-0">
+          
+          <!-- STUDENT DASHBOARD TAB -->
+          <div id="tab-student-dashboard" class="p-6 md:p-8 max-w-7xl w-full mx-auto space-y-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h1 class="text-2xl font-bold tracking-tight text-slate-900">Your Homework Assignments</h1>
+                <p class="text-sm text-slate-500">Track and submit homework sheets assigned to your class & section.</p>
+              </div>
+              <div class="flex items-center gap-2 self-start md:self-auto">
+                <span id="student-class-filter-label" class="bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-100 flex items-center gap-1.5">
+                  <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+                  <span>Class: 11-A</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- List Layout: Split Panel for Assignments & Active View -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[500px]">
+              
+              <!-- Left: Assignment List -->
+              <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-100 flex flex-col overflow-hidden">
+                <div class="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                  <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                    <i data-lucide="book" class="w-4 h-4 text-slate-500"></i>
+                    <span>Assignments Sheet</span>
+                  </h3>
+                  <span id="student-assignment-count" class="bg-slate-200/70 text-slate-700 px-2 py-0.5 rounded-full text-xs font-bold">0</span>
+                </div>
+                
+                <!-- Assignment Cards -->
+                <div id="student-assignment-list" class="divide-y divide-slate-100 overflow-y-auto flex-1 max-h-[550px]">
+                  <!-- Rendered dynamically -->
+                  <div class="p-8 text-center text-slate-400">
+                    <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                    <p class="text-xs font-medium">No assignments found for your class/section.</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Detailed Viewer & Submission Form -->
+              <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- Details Card -->
+                <div id="student-assignment-detail" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex-1 flex flex-col justify-center items-center text-center text-slate-400 py-16">
+                  <i data-lucide="arrow-left-right" class="w-10 h-10 mb-3 opacity-40"></i>
+                  <h3 class="font-bold text-sm text-slate-700 mb-1">Select an Assignment</h3>
+                  <p class="text-xs max-w-xs leading-relaxed">Choose an assignment from the list on the left to view attached practice/homework questions and upload your submission.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ADMIN WORKSPACE (Dashboard / Submissions List) -->
+          <div id="tab-admin-dashboard" class="hidden p-6 md:p-8 max-w-7xl w-full mx-auto space-y-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h1 class="text-2xl font-bold tracking-tight text-slate-900">Homework Submissions Manager</h1>
+                <p class="text-sm text-slate-500">View, grade, and review all student homework submissions.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <!-- Filters -->
+                <div class="flex items-center gap-2">
+                  <select id="admin-filter-subject" onchange="renderAdminSubmissions()" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                    <option value="all">All Subjects</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Chemistry">Chemistry</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Biology">Biology</option>
+                  </select>
+                  <select id="admin-filter-class" onchange="renderAdminSubmissions()" class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                    <option value="all">All Classes</option>
+                    <option value="11">Class 11</option>
+                    <option value="12">Class 12</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Total Submissions</p>
+                <h3 id="admin-stat-total" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+              </div>
+              <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Checked / Graded</p>
+                <h3 id="admin-stat-graded" class="text-2xl font-bold text-emerald-600 mt-1">0</h3>
+              </div>
+              <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Pending Review</p>
+                <h3 id="admin-stat-pending" class="text-2xl font-bold text-amber-500 mt-1">0</h3>
+              </div>
+              <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Active Assignments</p>
+                <h3 id="admin-stat-assignments" class="text-2xl font-bold text-blue-600 mt-1">0</h3>
+              </div>
+            </div>
+
+            <!-- Live Submissions Grid/Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                <h3 class="font-bold text-sm text-slate-800">Student Uploads</h3>
+                <span class="text-xs text-slate-400 font-mono">Row level security active</span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-100 text-slate-400 text-[10px] uppercase font-bold tracking-wider bg-slate-50/20">
+                      <th class="px-6 py-3">Student</th>
+                      <th class="px-6 py-3">Subject</th>
+                      <th class="px-6 py-3">Class/Sec</th>
+                      <th class="px-6 py-3">Submission Link</th>
+                      <th class="px-6 py-3">Date Submitted</th>
+                      <th class="px-6 py-3">Status</th>
+                      <th class="px-6 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-submissions-table" class="divide-y divide-slate-100 text-sm text-slate-700">
+                    <!-- Rendered dynamically -->
+                    <tr>
+                      <td colspan="7" class="px-6 py-12 text-center text-slate-400">
+                        <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-xs font-semibold">No homework submissions found.</p>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ADMIN WORKSPACE (Create Assignment with AI PDF generator) -->
+          <div id="tab-admin-create" class="hidden p-6 md:p-8 max-w-3xl w-full mx-auto space-y-6">
+            <div>
+              <h1 class="text-2xl font-bold tracking-tight text-slate-900">Create New Homework Assignment</h1>
+              <p class="text-sm text-slate-500">Publish a curriculum assignment and attach generated AI practice/homework questions from previous papers.</p>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-6">
+              
+              <!-- Assignment Fields Form -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Subject</label>
+                  <select id="assignment-subject" class="w-full px-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                    <option value="Physics">Physics</option>
+                    <option value="Chemistry">Chemistry</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Biology">Biology</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Submission Deadline</label>
+                  <input type="datetime-local" id="assignment-deadline" class="w-full px-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Target Class</label>
+                  <select id="assignment-class" class="w-full px-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                    <option value="11">Class 11</option>
+                    <option value="12">Class 12</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Target Section</label>
+                  <select id="assignment-section" class="w-full px-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-sm">
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                    <option value="C">Section C</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- AI Question Generator Section -->
+              <div class="border-t border-slate-100 pt-6 space-y-4">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <div class="p-1 bg-blue-50 text-blue-600 rounded-md">
+                      <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="font-bold text-sm text-slate-800">AI Practice & Homework Generator</h3>
+                  </div>
+                  <span class="bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded text-[10px] uppercase">Gemini 3.5 Flash</span>
+                </div>
+                
+                <p class="text-xs text-slate-500 leading-relaxed">
+                  Upload a PDF (notes, textbook pages, previous year's paper, or study syllabus). The Gemini model will analyze the style and difficulty, then generate matching practice questions and homework sheets.
+                </p>
+
+                <!-- PDF File Upload Box -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                  <div class="md:col-span-2">
+                    <div class="flex items-center justify-center w-full">
+                      <label id="pdf-drag-container" class="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-200 border-dashed rounded-lg cursor-pointer bg-slate-50 hover:bg-slate-100 transition duration-150">
+                        <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                          <i data-lucide="file-text" id="pdf-upload-icon" class="w-8 h-8 text-slate-400 mb-2"></i>
+                          <p id="pdf-upload-text" class="text-xs text-slate-600 font-semibold text-center px-4">Upload paper/material (PDF)</p>
+                          <p id="pdf-upload-subtext" class="text-[10px] text-slate-400 text-center">Click to browse or drag and drop</p>
+                        </div>
+                        <input type="file" id="ai-pdf-file" accept=".pdf" class="hidden" onchange="handlePdfSelected()">
+                      </label>
+                    </div>
+                  </div>
+                  <div class="space-y-3">
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Question Count</label>
+                      <select id="ai-question-count" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-xs font-semibold">
+                        <option value="2">2 Practice + 2 Homework</option>
+                        <option value="3" selected>3 Practice + 3 Homework</option>
+                        <option value="5">5 Practice + 5 Homework</option>
+                      </select>
+                    </div>
+                    <button type="button" onclick="generateAiQuestions()" id="btn-generate-ai" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2 rounded-lg text-xs transition duration-150 flex items-center justify-center gap-1.5 shadow">
+                      <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+                      <span>Generate with AI</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- AI Loading Display -->
+                <div id="ai-loading" class="hidden bg-blue-50 border border-blue-100/60 p-6 rounded-lg text-center space-y-3">
+                  <div class="inline-flex w-8 h-8 border-3 border-slate-200 border-t-blue-600 rounded-full animate-spin"></div>
+                  <p class="text-xs font-medium text-slate-700">Gemini is analyzing the PDF and creating custom practice sheets...</p>
+                  <p class="text-[10px] text-slate-400 italic">This usually takes about 5-10 seconds depending on page size</p>
+                </div>
+
+                <!-- Generated Questions Review Area -->
+                <div id="ai-review-section" class="hidden space-y-4">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <h4 class="font-bold text-xs text-slate-700 uppercase tracking-wider">Review Generated Questions</h4>
+                    <span class="text-xs text-emerald-600 font-semibold flex items-center gap-1">
+                      <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                      <span>Questions Ready</span>
+                    </span>
+                  </div>
+
+                  <div id="ai-questions-list" class="space-y-3">
+                    <!-- Dynamic question editors will appear here -->
+                  </div>
+
+                  <button type="button" onclick="addNewQuestionField()" class="text-blue-600 hover:text-blue-700 text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Add Custom Question</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Save Assignment Button -->
+              <div class="border-t border-slate-100 pt-6 flex justify-end gap-3">
+                <button type="button" onclick="resetCreateAssignmentForm()" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold">
+                  Cancel
+                </button>
+                <button type="button" onclick="saveAssignment()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-5 rounded-lg shadow-md hover:shadow-lg transition duration-150 flex items-center gap-1.5 text-xs">
+                  <i data-lucide="check" class="w-4 h-4"></i>
+                  <span>Publish Assignment</span>
+                </button>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-slate-200/60 py-4 px-6 text-center text-xs text-slate-400">
+      <p>© 2026 EduQuest Homework Portal • Powered by Gemini 3.5 Flash & Supabase RLS</p>
+    </footer>
+
+
+    <!-- MODALS & OVERLAYS -->
+
+    <!-- SUBMISSION GRADING MODAL (For Teacher) -->
+    <div id="modal-grade" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+      <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden">
+        <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+          <h3 class="font-bold text-sm">Grade Homework Submission</h3>
+          <button onclick="toggleGradeModal(false)" class="text-slate-400 hover:text-white transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="p-6 space-y-4">
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs grid grid-cols-2 gap-y-2 gap-x-4">
+            <div>
+              <p class="font-semibold text-slate-400 uppercase tracking-wide text-[10px]">Student</p>
+              <p id="grade-student-email" class="font-bold text-slate-700 mt-0.5">student@school.edu</p>
+            </div>
+            <div>
+              <p class="font-semibold text-slate-400 uppercase tracking-wide text-[10px]">Subject / Class</p>
+              <p id="grade-assignment-subj" class="font-bold text-slate-700 mt-0.5">Physics (Class 11)</p>
+            </div>
+            <div class="col-span-2 border-t border-slate-200/60 pt-2 mt-1">
+              <p class="font-semibold text-slate-400 uppercase tracking-wide text-[10px]">Submitted File</p>
+              <a id="grade-submission-link" href="#" target="_blank" class="text-blue-600 hover:text-blue-700 font-bold mt-0.5 flex items-center gap-1">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                <span class="truncate">Click to view uploaded homework</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Form elements -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Homework Status</label>
+            <div class="grid grid-cols-3 gap-3">
+              <label class="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+                <input type="radio" name="grade-status" value="pending" class="text-blue-600 focus:ring-blue-500">
+                <span class="text-xs font-semibold text-slate-600">Pending</span>
+              </label>
+              <label class="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+                <input type="radio" name="grade-status" value="checked" checked class="text-blue-600 focus:ring-blue-500">
+                <span class="text-xs font-semibold text-emerald-600">Checked</span>
+              </label>
+              <label class="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+                <input type="radio" name="grade-status" value="graded" class="text-blue-600 focus:ring-blue-500">
+                <span class="text-xs font-semibold text-blue-600">Graded</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Teacher Remarks / Grade</label>
+            <textarea id="grade-remarks" rows="3" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20" placeholder="Great work! The questions on kinetic energy are correctly solved. Keep it up."></textarea>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 px-6 py-4 flex justify-end gap-3 border-t border-slate-100">
+          <button onclick="toggleGradeModal(false)" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold">
+            Cancel
+          </button>
+          <button onclick="saveGradingResult()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-5 rounded-lg shadow text-xs transition duration-150">
+            Submit Grading
+          </button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- SUPABASE CONFIG OVERLAY MODAL -->
+    <div id="modal-config" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+      <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden">
+        <div class="bg-slate-950 text-white px-6 py-4 flex items-center justify-between">
+          <h3 class="font-bold text-sm flex items-center gap-2">
+            <i data-lucide="database" class="w-4 h-4 text-blue-400"></i>
+            <span>Supabase Connection Config</span>
+          </h3>
+          <button onclick="toggleConfigModal(false)" class="text-slate-400 hover:text-white transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="p-6 space-y-4">
+          <p class="text-xs text-slate-500 leading-relaxed">
+            By default, EduQuest runs in a <strong>local Sandbox mode</strong> which saves everything directly to your browser's local state. Perfect for testing and layouts!
+          </p>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            Enter your real Supabase credentials below to connect. We will use them to query auth, tables and store PDF/homework uploads securely.
+          </p>
+
+          <div class="space-y-3 pt-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Supabase API URL</label>
+              <input type="text" id="config-url" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20" placeholder="https://your-project-id.supabase.co">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Supabase Anon Key</label>
+              <input type="text" id="config-key" class="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 px-6 py-4 flex justify-between items-center border-t border-slate-100">
+          <button onclick="clearSupabaseConfig()" class="text-red-600 hover:text-red-700 text-xs font-bold flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Reset to Sandbox</span>
+          </button>
+          <div class="flex gap-2">
+            <button onclick="toggleConfigModal(false)" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold">
+              Cancel
+            </button>
+            <button onclick="saveSupabaseConfig()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1.5 px-4 rounded-lg shadow text-xs transition duration-150">
+              Apply Settings
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- CORE APPLICATION JAVASCRIPT LOGIC -->
+    <script>
+      // ==========================================
+      // Global Application State
+      // ==========================================
+      let isSandbox = true;
+      let supabaseClient = null;
+      let currentUser = null; // Contains: id, email, role, class, section
+      let activePortalTab = 'student-dashboard'; // Tab indicators
+      let authTab = 'login';
+      
+      // Active states for panels
+      let studentSelectedAssignmentId = null;
+      let selectedSubmissionIdToGrade = null;
+      let generatedQuestionsBuffer = []; // review buffer for AI question creation
+
+      // Pre-populated Sandbox Database (State in LocalStorage)
+      const DEFAULT_SANDBOX_PROFILES = [
+        { id: 'usr-student-1', role: 'student', class: '11', section: 'A', email: 'sid.sharma@school.edu' },
+        { id: 'usr-student-2', role: 'student', class: '12', section: 'B', email: 'shreya.verma@school.edu' },
+        { id: 'usr-admin-1', role: 'admin', email: 'teacher.pandey@school.edu' }
+      ];
+
+      const DEFAULT_SANDBOX_ASSIGNMENTS = [
+        {
+          id: 'asg-1',
+          subject: 'Physics',
+          class: '11',
+          section: 'A',
+          deadline: new Date(Date.now() + 86400000 * 2).toISOString(), // 2 days from now
+          created_by: 'usr-admin-1',
+          created_at: new Date(Date.now() - 86400000).toISOString()
+        },
+        {
+          id: 'asg-2',
+          subject: 'Chemistry',
+          class: '12',
+          section: 'B',
+          deadline: new Date(Date.now() + 86400000 * 4).toISOString(), // 4 days from now
+          created_by: 'usr-admin-1',
+          created_at: new Date(Date.now() - 172800000).toISOString()
+        },
+        {
+          id: 'asg-3',
+          subject: 'Mathematics',
+          class: '11',
+          section: 'A',
+          deadline: new Date(Date.now() - 3600000 * 2).toISOString(), // Past deadline
+          created_by: 'usr-admin-1',
+          created_at: new Date(Date.now() - 345600000).toISOString()
+        }
+      ];
+
+      const DEFAULT_SANDBOX_QUESTIONS = [
+        { id: 'q-1', assignment_id: 'asg-1', question_text: 'Derive the equations of motion for a particle under constant acceleration using calculus method.', type: 'practice', created_by: 'admin' },
+        { id: 'q-2', assignment_id: 'asg-1', question_text: 'A car starts from rest and accelerates uniformly at 2 m/s² for 10 seconds. Calculate its final velocity and distance covered.', type: 'practice', created_by: 'ai' },
+        { id: 'q-3', assignment_id: 'asg-1', question_text: 'Prove that the path of a projectile launched at an angle with the horizontal is parabolic. Neglect air resistance.', type: 'homework', created_by: 'admin' },
+        { id: 'q-4', assignment_id: 'asg-1', question_text: 'A stone is thrown vertically upwards with a speed of 20 m/s. Find the maximum height reached and the total time taken to return to ground. (Take g = 10 m/s²)', type: 'homework', created_by: 'ai' },
+        
+        { id: 'q-5', assignment_id: 'asg-2', question_text: 'Explain the Rutherford gold foil scattering experiment and its major postulations.', type: 'practice', created_by: 'admin' },
+        { id: 'q-6', assignment_id: 'asg-2', question_text: 'What are isotopes and isobars? Give two examples of each.', type: 'practice', created_by: 'ai' },
+        { id: 'q-7', assignment_id: 'asg-2', question_text: 'State and derive Bohr\'s angular momentum quantization condition from de Broglie hypothesis.', type: 'homework', created_by: 'admin' },
+        { id: 'q-8', assignment_id: 'asg-2', question_text: 'Calculate the radius of the third orbit of a hydrogen atom based on Bohr\'s atomic model.', type: 'homework', created_by: 'ai' }
+      ];
+
+      const DEFAULT_SANDBOX_SUBMISSIONS = [
+        {
+          id: 'sub-1',
+          assignment_id: 'asg-1',
+          student_id: 'usr-student-1',
+          student_email: 'sid.sharma@school.edu',
+          student_class: '11',
+          student_sec: 'A',
+          file_url: 'https://example.com/submissions/physics_asg1_sid.pdf',
+          status: 'checked',
+          remarks: 'Excellent solutions. Your graph for velocity-time is exceptionally neat. Full marks.',
+          submitted_at: new Date(Date.now() - 3600000 * 5).toISOString()
+        },
+        {
+          id: 'sub-2',
+          assignment_id: 'asg-3',
+          student_id: 'usr-student-1',
+          student_email: 'sid.sharma@school.edu',
+          student_class: '11',
+          student_sec: 'A',
+          file_url: 'https://example.com/submissions/maths_asg3_sid.pdf',
+          status: 'pending',
+          remarks: null,
+          submitted_at: new Date(Date.now() - 3600000 * 12).toISOString()
+        }
+      ];
+
+      // Local storage setup helper
+      function initSandboxData() {
+        if (!localStorage.getItem('eduquest_profiles')) {
+          localStorage.setItem('eduquest_profiles', JSON.stringify(DEFAULT_SANDBOX_PROFILES));
+        }
+        if (!localStorage.getItem('eduquest_assignments')) {
+          localStorage.setItem('eduquest_assignments', JSON.stringify(DEFAULT_SANDBOX_ASSIGNMENTS));
+        }
+        if (!localStorage.getItem('eduquest_questions')) {
+          localStorage.setItem('eduquest_questions', JSON.stringify(DEFAULT_SANDBOX_QUESTIONS));
+        }
+        if (!localStorage.getItem('eduquest_submissions')) {
+          localStorage.setItem('eduquest_submissions', JSON.stringify(DEFAULT_SANDBOX_SUBMISSIONS));
+        }
+      }
+
+      // Read sandbox tables helper
+      function getSandboxTable(name) {
+        return JSON.parse(localStorage.getItem(`eduquest_${name}`) || '[]');
+      }
+
+      // Write sandbox tables helper
+      function setSandboxTable(name, data) {
+        localStorage.setItem(`eduquest_${name}`, JSON.stringify(data));
+      }
+
+
+      // ==========================================
+      // Initialization Workflow
+      // ==========================================
+      window.addEventListener('DOMContentLoaded', () => {
+        // Initialize mock databases in localStorage
+        initSandboxData();
+        
+        // Load initial Supabase credentials (checks local config or overridden storage)
+        const customUrl = localStorage.getItem('eduquest_sup_url');
+        const customKey = localStorage.getItem('eduquest_sup_key');
+
+        if (customUrl && customKey) {
+          setupSupabase(customUrl, customKey);
+        } else if (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url !== 'https://your-project-id.supabase.co') {
+          setupSupabase(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey);
+        } else {
+          // Fall back to sandbox
+          isSandbox = true;
+          document.getElementById('sandbox-banner').classList.remove('hidden');
+          initializeUserSession();
+        }
+
+        // Initialize Lucide SVG Icons
+        lucide.createIcons();
+      });
+
+      function setupSupabase(url, key) {
+        try {
+          supabaseClient = window.supabase.createClient(url, key);
+          isSandbox = false;
+          // Hide sandbox alert, show successful connection details if desired
+          document.getElementById('sandbox-banner').classList.add('hidden');
+          console.log('Connected to real Supabase database successfully!');
+          initializeUserSession();
+        } catch (e) {
+          console.error('Error creating Supabase client:', e);
+          isSandbox = true;
+          document.getElementById('sandbox-banner').classList.remove('hidden');
+          initializeUserSession();
+        }
+      }
+
+      async function initializeUserSession() {
+        showLoading(true);
+
+        if (isSandbox) {
+          // Check local storage for sandbox user
+          const cachedUser = localStorage.getItem('eduquest_curr_user');
+          if (cachedUser) {
+            currentUser = JSON.parse(cachedUser);
+            showPortal();
+          } else {
+            showAuthScreen();
+          }
+        } else {
+          // Real Supabase Auth state checking
+          try {
+            const { data: { session }, error } = await supabaseClient.auth.getSession();
+            if (session && session.user) {
+              // Fetch profile to get role, class, section
+              const { data: profile, error: profileErr } = await supabaseClient
+                .from('profiles')
+                .select('*')
+                .eq('id', session.user.id)
+                .single();
+              
+              if (profile) {
+                currentUser = {
+                  id: session.user.id,
+                  email: session.user.email,
+                  role: profile.role,
+                  class: profile.class,
+                  section: profile.section
+                };
+                showPortal();
+              } else {
+                // No profile found (maybe signup failed midway). Log out.
+                await supabaseClient.auth.signOut();
+                showAuthScreen();
+              }
+            } else {
+              showAuthScreen();
+            }
+          } catch (e) {
+            console.error('Failed to restore real auth session:', e);
+            showAuthScreen();
+          }
+        }
+
+        showLoading(false);
+      }
+
+
+      // ==========================================
+      // Auth Screen Routing & Forms
+      // ==========================================
+      function showAuthScreen() {
+        document.getElementById('view-auth').classList.remove('hidden');
+        document.getElementById('view-portal').classList.add('hidden');
+        document.getElementById('view-loading').classList.add('hidden');
+      }
+
+      function showPortal() {
+        document.getElementById('view-auth').classList.add('hidden');
+        document.getElementById('view-portal').classList.remove('hidden');
+        document.getElementById('view-loading').classList.add('hidden');
+
+        // Configure navbar header and icons based on student vs teacher
+        document.getElementById('user-name').innerText = currentUser.email;
+        document.getElementById('user-initials').innerText = currentUser.email.charAt(0).toUpperCase();
+
+        if (currentUser.role === 'admin') {
+          document.getElementById('nav-role-badge').innerText = 'Teacher Workspace';
+          document.getElementById('nav-role-badge').className = 'text-[10px] uppercase font-semibold tracking-wider text-emerald-400';
+          document.getElementById('user-details').innerText = 'Primary Academic Admin';
+          
+          document.getElementById('nav-admin-links').classList.remove('hidden');
+          document.getElementById('nav-student-links').classList.add('hidden');
+          switchPortalTab('admin-dashboard');
+        } else {
+          document.getElementById('nav-role-badge').innerText = 'Student Portal';
+          document.getElementById('nav-role-badge').className = 'text-[10px] uppercase font-semibold tracking-wider text-indigo-400';
+          document.getElementById('user-details').innerText = `Class ${currentUser.class} • Section ${currentUser.section}`;
+          
+          document.getElementById('nav-student-links').classList.remove('hidden');
+          document.getElementById('nav-admin-links').classList.add('hidden');
+          
+          document.getElementById('student-class-filter-label').innerHTML = `
+            <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+            <span>Class: ${currentUser.class}-${currentUser.section}</span>
+          `;
+          lucide.createIcons();
+
+          switchPortalTab('student-dashboard');
+        }
+      }
+
+      function switchAuthTab(tab) {
+        authTab = tab;
+        const loginBtn = document.getElementById('tab-login');
+        const signupBtn = document.getElementById('tab-signup');
+        const signupFields = document.getElementById('signup-fields');
+        const submitBtnText = document.querySelector('#btn-auth-submit span');
+
+        if (tab === 'signup') {
+          loginBtn.className = 'flex-1 pb-3 text-sm font-semibold text-slate-400 border-b-2 border-transparent hover:text-slate-600';
+          signupBtn.className = 'flex-1 pb-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600';
+          signupFields.classList.remove('hidden');
+          submitBtnText.innerText = 'Register & Start';
+        } else {
+          signupBtn.className = 'flex-1 pb-3 text-sm font-semibold text-slate-400 border-b-2 border-transparent hover:text-slate-600';
+          loginBtn.className = 'flex-1 pb-3 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600';
+          signupFields.classList.add('hidden');
+          submitBtnText.innerText = 'Sign In';
+        }
+        hideAuthError();
+      }
+
+      function toggleSignupRoleFields() {
+        const role = document.querySelector('input[name="signup-role"]:checked').value;
+        const studentFields = document.getElementById('student-only-fields');
+        if (role === 'admin') {
+          studentFields.classList.add('hidden');
+        } else {
+          studentFields.classList.remove('hidden');
+        }
+      }
+
+      function showAuthError(msg) {
+        const errDiv = document.getElementById('auth-error');
+        const errMsg = document.getElementById('auth-error-msg');
+        errMsg.innerText = msg;
+        errDiv.classList.remove('hidden');
+      }
+
+      function hideAuthError() {
+        document.getElementById('auth-error').classList.add('hidden');
+      }
+
+      // Submission logic for Auth (login/signup)
+      async function handleAuthSubmit(event) {
+        event.preventDefault();
+        hideAuthError();
+        showLoading(true);
+
+        const email = document.getElementById('auth-email').value.trim();
+        const password = document.getElementById('auth-password').value;
+
+        if (isSandbox) {
+          // --- Sandbox Auth Mock ---
+          const profiles = getSandboxTable('profiles');
+          
+          if (authTab === 'login') {
+            // Find matched profile
+            const profile = profiles.find(p => p.email.toLowerCase() === email.toLowerCase());
+            if (profile) {
+              currentUser = profile;
+              localStorage.setItem('eduquest_curr_user', JSON.stringify(currentUser));
+              showPortal();
+            } else {
+              showAuthError('Email account not registered in sandbox. Please sign up first.');
+            }
+          } else {
+            // Signup mock
+            const exists = profiles.some(p => p.email.toLowerCase() === email.toLowerCase());
+            if (exists) {
+              showAuthError('This email is already registered in our sandbox.');
+            } else {
+              const role = document.querySelector('input[name="signup-role"]:checked').value;
+              const classVal = role === 'student' ? document.getElementById('signup-class').value : null;
+              const secVal = role === 'student' ? document.getElementById('signup-section').value : null;
+
+              currentUser = {
+                id: 'usr-' + Math.random().toString(36).substr(2, 9),
+                email: email,
+                role: role,
+                class: classVal,
+                section: secVal
+              };
+
+              // Insert profile in sandbox
+              profiles.push(currentUser);
+              setSandboxTable('profiles', profiles);
+              
+              localStorage.setItem('eduquest_curr_user', JSON.stringify(currentUser));
+              showPortal();
+            }
+          }
+        } else {
+          // --- Real Supabase API Auth ---
+          try {
+            if (authTab === 'login') {
+              const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+              if (error) throw error;
+              
+              // Fetch profile row
+              const { data: profile, error: pErr } = await supabaseClient
+                .from('profiles')
+                .select('*')
+                .eq('id', data.user.id)
+                .single();
+              
+              if (pErr) throw new Error('Failed to retrieve your student profile.');
+
+              currentUser = {
+                id: data.user.id,
+                email: data.user.email,
+                role: profile.role,
+                class: profile.class,
+                section: profile.section
+              };
+              showPortal();
+            } else {
+              // Sign Up flow
+              const role = document.querySelector('input[name="signup-role"]:checked').value;
+              const classVal = role === 'student' ? document.getElementById('signup-class').value : null;
+              const secVal = role === 'student' ? document.getElementById('signup-section').value : null;
+
+              const { data, error } = await supabaseClient.auth.signUp({
+                email,
+                password,
+                options: {
+                  data: {
+                    role: role,
+                    class: classVal,
+                    section: secVal
+                  }
+                }
+              });
+              if (error) throw error;
+
+              if (data.user) {
+                // Some Supabase trigger configurations are instant. If we have RLS enabled, wait a brief moment for the handle_new_user trigger to execute.
+                setTimeout(async () => {
+                  currentUser = {
+                    id: data.user.id,
+                    email: data.user.email,
+                    role: role,
+                    class: classVal,
+                    section: secVal
+                  };
+                  showPortal();
+                }, 1000);
+              }
+            }
+          } catch (err) {
+            console.error('Supabase Auth error:', err);
+            showAuthError(err.message || 'Authentication failed. Please check credentials.');
+          }
+        }
+
+        showLoading(false);
+      }
+
+      function loginMockUser(role) {
+        initSandboxData();
+        const profiles = getSandboxTable('profiles');
+        const matched = profiles.find(p => p.role === role);
+        if (matched) {
+          currentUser = matched;
+          localStorage.setItem('eduquest_curr_user', JSON.stringify(currentUser));
+          isSandbox = true;
+          document.getElementById('sandbox-banner').classList.remove('hidden');
+          showPortal();
+        }
+      }
+
+      function handleLogout() {
+        currentUser = null;
+        localStorage.removeItem('eduquest_curr_user');
+        
+        if (!isSandbox && supabaseClient) {
+          supabaseClient.auth.signOut();
+        }
+
+        switchAuthTab('login');
+        showAuthScreen();
+      }
+
+
+      // ==========================================
+      // Portal View Router
+      // ==========================================
+      function switchPortalTab(tab) {
+        activePortalTab = tab;
+        
+        // Hide all screens
+        document.getElementById('tab-student-dashboard').classList.add('hidden');
+        document.getElementById('tab-admin-dashboard').classList.add('hidden');
+        document.getElementById('tab-admin-create').classList.add('hidden');
+
+        // Remove active class from menu buttons
+        const menuButtons = document.querySelectorAll('aside nav button');
+        menuButtons.forEach(btn => {
+          btn.className = "w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/50 transition";
+          // reset color on icon
+          const icon = btn.querySelector('i');
+          if (icon) icon.className.baseVal = icon.className.baseVal.replace('text-indigo-400', 'text-slate-400');
+        });
+
+        // Set active styling on menu items and show page
+        if (tab === 'student-dashboard') {
+          document.getElementById('tab-student-dashboard').classList.remove('hidden');
+          const btn = document.getElementById('link-student-dashboard');
+          if (btn) {
+            btn.className = "w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg text-indigo-200 bg-slate-800 border-l-2 border-indigo-500 transition";
+          }
+          loadStudentDashboard();
+        } else if (tab === 'admin-dashboard') {
+          document.getElementById('tab-admin-dashboard').classList.remove('hidden');
+          const btn = document.getElementById('link-admin-dashboard');
+          if (btn) {
+            btn.className = "w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg text-indigo-200 bg-slate-800 border-l-2 border-indigo-500 transition";
+          }
+          loadAdminDashboard();
+        } else if (tab === 'admin-create') {
+          document.getElementById('tab-admin-create').classList.remove('hidden');
+          const btn = document.getElementById('link-admin-assignments');
+          if (btn) {
+            btn.className = "w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg text-indigo-200 bg-slate-800 border-l-2 border-indigo-500 transition";
+          }
+          resetCreateAssignmentForm();
+        }
+
+        lucide.createIcons();
+      }
+
+
+      // ==========================================
+      // STUDENT PORTAL MODULE
+      // ==========================================
+      async function loadStudentDashboard() {
+        showLoading(true);
+        let assignments = [];
+        let submissions = [];
+
+        if (isSandbox) {
+          const allAssignments = getSandboxTable('assignments');
+          const allSubmissions = getSandboxTable('submissions');
+          
+          // Filter assignments matching student class/section
+          assignments = allAssignments.filter(a => a.class === currentUser.class && a.section === currentUser.section);
+          // Filter student submissions
+          submissions = allSubmissions.filter(s => s.student_id === currentUser.id);
+        } else {
+          try {
+            // Fetch relevant assignments from Supabase (handled safely via RLS)
+            const { data: asgData, error: asgErr } = await supabaseClient
+              .from('assignments')
+              .select('*')
+              .order('deadline', { ascending: true });
+            if (asgErr) throw asgErr;
+            assignments = asgData || [];
+
+            // Fetch submissions from Supabase
+            const { data: subData, error: subErr } = await supabaseClient
+              .from('submissions')
+              .select('*')
+              .eq('student_id', currentUser.id);
+            if (subErr) throw subErr;
+            submissions = subData || [];
+          } catch (e) {
+            console.error('Error loading real student data:', e);
+            alert('Supabase error loading assignments: ' + e.message);
+          }
+        }
+
+        document.getElementById('student-assignment-count').innerText = assignments.length;
+        renderStudentAssignmentList(assignments, submissions);
+        showLoading(false);
+      }
+
+      function renderStudentAssignmentList(assignments, submissions) {
+        const container = document.getElementById('student-assignment-list');
+        
+        if (assignments.length === 0) {
+          container.innerHTML = `
+            <div class="p-8 text-center text-slate-400">
+              <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+              <p class="text-xs font-medium">No homework assigned for class ${currentUser.class}-${currentUser.section}.</p>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        let html = '';
+        assignments.forEach(asg => {
+          const sub = submissions.find(s => s.assignment_id === asg.id);
+          const hasSubmitted = !!sub;
+          
+          // Deadline formatting
+          const date = new Date(asg.deadline);
+          const diff = date.getTime() - Date.now();
+          const isOverdue = diff < 0 && !hasSubmitted;
+          
+          let deadlineText = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+          let badgeClass = 'bg-slate-100 text-slate-600';
+          let statusText = 'Not Submitted';
+
+          if (hasSubmitted) {
+            if (sub.status === 'checked') {
+              badgeClass = 'bg-emerald-50 border border-emerald-100 text-emerald-700';
+              statusText = 'Checked / Reviewed';
+            } else if (sub.status === 'graded') {
+              badgeClass = 'bg-blue-50 border border-blue-100 text-blue-700';
+              statusText = 'Graded';
+            } else {
+              badgeClass = 'bg-blue-50 border border-blue-100 text-blue-700';
+              statusText = 'Pending Review';
+            }
+          } else if (isOverdue) {
+            badgeClass = 'bg-red-50 border border-red-100 text-red-700';
+            statusText = 'Overdue / Missing';
+          }
+
+          const isActive = (studentSelectedAssignmentId === asg.id);
+          const activeClass = isActive ? 'bg-blue-50/70 border-blue-200' : 'hover:bg-slate-50 border-transparent';
+
+          html += `
+            <div onclick="selectStudentAssignment('${asg.id}')" class="p-4 cursor-pointer border-l-4 transition duration-150 ${activeClass} ${isActive ? 'border-l-blue-600' : 'border-l-transparent'} flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded text-[10px] uppercase font-mono">${asg.subject}</span>
+                  <span class="text-[10px] text-slate-400 font-medium">Due ${deadlineText}</span>
+                </div>
+                <h4 class="font-bold text-xs text-slate-700 mt-1 truncate">Homework sheet • Class ${asg.class}-${asg.section}</h4>
+                <div class="mt-2 flex items-center gap-1.5">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${badgeClass}">
+                    <span class="w-1.5 h-1.5 rounded-full ${hasSubmitted ? 'bg-blue-500' : 'bg-slate-400'}"></span>
+                    <span>${statusText}</span>
+                  </span>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 self-center"></i>
+            </div>
+          `;
+        });
+
+        container.innerHTML = html;
+        lucide.createIcons();
+      }
+
+      async function selectStudentAssignment(asgId) {
+        studentSelectedAssignmentId = asgId;
+        
+        // Reload list to show selection change
+        loadStudentDashboard();
+
+        const rightPanel = document.getElementById('student-assignment-detail');
+        rightPanel.className = "lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-6";
+
+        showLoading(true);
+        let assignment = null;
+        let questions = [];
+        let submission = null;
+
+        if (isSandbox) {
+          const allAssignments = getSandboxTable('assignments');
+          const allQuestions = getSandboxTable('questions');
+          const allSubmissions = getSandboxTable('submissions');
+
+          assignment = allAssignments.find(a => a.id === asgId);
+          questions = allQuestions.filter(q => q.assignment_id === asgId);
+          submission = allSubmissions.find(s => s.assignment_id === asgId && s.student_id === currentUser.id);
+        } else {
+          try {
+            const { data: asgData, error: asgErr } = await supabaseClient
+              .from('assignments')
+              .select('*')
+              .eq('id', asgId)
+              .single();
+            if (asgErr) throw asgErr;
+            assignment = asgData;
+
+            const { data: qData, error: qErr } = await supabaseClient
+              .from('questions')
+              .select('*')
+              .eq('assignment_id', asgId);
+            if (qErr) throw qErr;
+            questions = qData || [];
+
+            const { data: subData, error: subErr } = await supabaseClient
+              .from('submissions')
+              .select('*')
+              .eq('assignment_id', asgId)
+              .eq('student_id', currentUser.id)
+              .maybeSingle();
+            if (subErr) throw subErr;
+            submission = subData;
+          } catch (e) {
+            console.error('Error fetching assignment details:', e);
+          }
+        }
+
+        if (!assignment) {
+          rightPanel.innerHTML = '<p class="text-red-500 font-medium">Assignment not found.</p>';
+          showLoading(false);
+          return;
+        }
+
+        // Render questions grouped into Practice and Homework
+        const practiceQs = questions.filter(q => q.type === 'practice');
+        const homeworkQs = questions.filter(q => q.type === 'homework');
+
+        const deadlineDate = new Date(assignment.deadline);
+        const diffMs = deadlineDate.getTime() - Date.now();
+        const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+        const isOverdue = diffMs < 0;
+
+        let deadlineBadge = `<span class="bg-blue-50 text-blue-700 text-xs px-2.5 py-1 rounded-lg font-bold">${daysLeft} days remaining</span>`;
+        if (isOverdue) {
+          deadlineBadge = `<span class="bg-red-50 text-red-700 text-xs px-2.5 py-1 rounded-lg font-bold">Overdue / Closed</span>`;
+        }
+
+        let questionsHtml = '';
+        
+        // Render Practice block
+        questionsHtml += `
+          <div class="space-y-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="smile" class="w-4 h-4 text-emerald-500"></i>
+              <span>Practice Questions (Self-Study)</span>
+            </h4>
+        `;
+        if (practiceQs.length === 0) {
+          questionsHtml += `<p class="text-xs text-slate-400 italic">No practice questions attached.</p>`;
+        } else {
+          practiceQs.forEach((q, idx) => {
+            questionsHtml += `
+              <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-100 flex gap-3 text-xs">
+                <span class="font-bold text-slate-400 font-mono text-xs">${idx + 1}.</span>
+                <p class="text-slate-600 leading-relaxed">${q.question_text}</p>
+              </div>
+            `;
+          });
+        }
+        questionsHtml += `</div>`;
+
+        // Render Homework block
+        questionsHtml += `
+          <div class="space-y-3 border-t border-slate-100 pt-5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="award" class="w-4 h-4 text-blue-500"></i>
+              <span>Required Homework Questions (To Submit)</span>
+            </h4>
+        `;
+        if (homeworkQs.length === 0) {
+          questionsHtml += `<p class="text-xs text-slate-400 italic">No homework questions attached.</p>`;
+        } else {
+          homeworkQs.forEach((q, idx) => {
+            questionsHtml += `
+              <div class="bg-slate-50 p-3.5 rounded-lg border border-blue-100/60 flex gap-3 text-xs shadow-xs">
+                <span class="font-bold text-blue-400 font-mono text-xs">${idx + 1}.</span>
+                <p class="text-slate-700 font-semibold leading-relaxed">${q.question_text}</p>
+              </div>
+            `;
+          });
+        }
+        questionsHtml += `</div>`;
+
+
+        // Render submission state / form
+        let submissionSectionHtml = '';
+        if (submission) {
+          let statusBadge = '<span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 text-amber-700">Pending Review</span>';
+          if (submission.status === 'checked') {
+            statusBadge = '<span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700">Checked</span>';
+          } else if (submission.status === 'graded') {
+            statusBadge = '<span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700">Graded</span>';
+          }
+
+          submissionSectionHtml = `
+            <div class="bg-slate-50 border border-slate-100 rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h4 class="font-bold text-xs text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="check-circle" class="w-4 h-4 text-emerald-500"></i>
+                  <span>Your Submitted Homework</span>
+                </h4>
+                ${statusBadge}
+              </div>
+
+              <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="file-check" class="w-5 h-5 text-blue-600"></i>
+                  <a href="${submission.file_url}" target="_blank" class="font-bold text-blue-600 hover:underline">View Uploaded PDF</a>
+                </div>
+                <span class="text-slate-400 text-[10px] font-mono">Submitted: ${new Date(submission.submitted_at).toLocaleDateString()}</span>
+              </div>
+
+              ${submission.remarks ? `
+                <div class="bg-white p-3.5 rounded-lg border border-blue-100/40 space-y-1.5 shadow-sm">
+                  <p class="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
+                    <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+                    <span>Teacher Remarks</span>
+                  </p>
+                  <p class="text-xs text-slate-700 leading-relaxed font-semibold italic">"${submission.remarks}"</p>
+                </div>
+              ` : `
+                <div class="bg-amber-50/50 p-3.5 rounded-lg border border-amber-100/40 text-[11px] text-amber-800">
+                  <i data-lucide="clock" class="w-3.5 h-3.5 inline mr-1 text-amber-600"></i>
+                  <span>Your file is awaiting review. Your teacher will leave comments and grade the submission soon.</span>
+                </div>
+              `}
+            </div>
+          `;
+        } else {
+          // No submission, show upload form
+          submissionSectionHtml = `
+            <div class="bg-slate-50 border border-blue-100/60 rounded-2xl p-5 space-y-4">
+              <h4 class="font-bold text-xs text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="arrow-up-circle" class="w-4 h-4 text-blue-500"></i>
+                <span>Submit Homework PDF</span>
+              </h4>
+              <p class="text-xs text-slate-500 leading-relaxed">
+                Scan or convert your handwritten solution sheet into a PDF and upload here. This will be stored securely using Row Level Security.
+              </p>
+              
+              <div class="flex flex-col sm:flex-row items-center gap-3">
+                <input type="file" id="student-upload-file" accept=".pdf" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                <button onclick="submitHomeworkFile('${assignment.id}')" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-lg shadow text-xs shrink-0 flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+                  <span>Submit File</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }
+
+        rightPanel.innerHTML = `
+          <!-- Header details -->
+          <div class="flex flex-wrap justify-between items-start gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded text-[10px] uppercase font-mono">${assignment.subject}</span>
+                <span class="text-xs text-slate-400 font-medium">Class ${assignment.class}-${assignment.section}</span>
+              </div>
+              <h2 class="font-bold text-lg text-slate-900 mt-1">Assignment Core Questions</h2>
+            </div>
+            ${deadlineBadge}
+          </div>
+
+          <!-- Question listing -->
+          <div class="space-y-6">
+            ${questionsHtml}
+          </div>
+
+          <!-- Submission logic -->
+          <div class="pt-2">
+            ${submissionSectionHtml}
+          </div>
+        `;
+
+        lucide.createIcons();
+        showLoading(false);
+      }
+
+      // Action to submit homework
+      async function submitHomeworkFile(asgId) {
+        const fileInput = document.getElementById('student-upload-file');
+        if (!fileInput || fileInput.files.length === 0) {
+          alert('Please select a PDF file first!');
+          return;
+        }
+
+        const file = fileInput.files[0];
+        if (file.type !== 'application/pdf') {
+          alert('Only PDF files are accepted for homework uploads!');
+          return;
+        }
+
+        showLoading(true);
+
+        try {
+          let fileUrl = '';
+          
+          if (isSandbox) {
+            // Mock storage link
+            fileUrl = `https://supabase-storage-mock.school.edu/homework/${currentUser.id}_${asgId}_${file.name}`;
+            
+            const submissions = getSandboxTable('submissions');
+            const newSub = {
+              id: 'sub-' + Math.random().toString(36).substr(2, 9),
+              assignment_id: asgId,
+              student_id: currentUser.id,
+              student_email: currentUser.email,
+              student_class: currentUser.class,
+              student_sec: currentUser.section,
+              file_url: fileUrl,
+              status: 'pending',
+              remarks: null,
+              submitted_at: new Date().toISOString()
+            };
+
+            submissions.push(newSub);
+            setSandboxTable('submissions', submissions);
+            
+            alert('Mock homework submitted successfully in Sandbox!');
+          } else {
+            // --- Real Supabase Storage & DB ---
+            const fileExt = file.name.split('.').pop();
+            const filePath = `submissions/${currentUser.id}_${asgId}.${fileExt}`;
+
+            // Upload to storage bucket 'homework'
+            const { data: storageData, error: storageErr } = await supabaseClient.storage
+              .from('homework')
+              .upload(filePath, file, { upsert: true });
+
+            if (storageErr) throw storageErr;
+
+            // Get public URL
+            const { data: { publicUrl } } = supabaseClient.storage
+              .from('homework')
+              .getPublicUrl(filePath);
+
+            fileUrl = publicUrl;
+
+            // Insert into submissions table
+            const { error: dbErr } = await supabaseClient
+              .from('submissions')
+              .insert({
+                assignment_id: asgId,
+                student_id: currentUser.id,
+                file_url: fileUrl,
+                status: 'pending'
+              });
+
+            if (dbErr) throw dbErr;
+            alert('Homework submitted successfully to Supabase!');
+          }
+
+          // Reload details
+          selectStudentAssignment(asgId);
+
+        } catch (e) {
+          console.error('Homework upload failure:', e);
+          alert('Upload failed: ' + e.message);
+        }
+
+        showLoading(false);
+      }
+
+
+      // ==========================================
+      // ADMIN PORTAL MODULE
+      // ==========================================
+      async function loadAdminDashboard() {
+        showLoading(true);
+        let assignments = [];
+        let submissions = [];
+
+        if (isSandbox) {
+          assignments = getSandboxTable('assignments');
+          submissions = getSandboxTable('submissions');
+        } else {
+          try {
+            // Get all assignments
+            const { data: asgData, error: asgErr } = await supabaseClient
+              .from('assignments')
+              .select('*');
+            if (asgErr) throw asgErr;
+            assignments = asgData || [];
+
+            // Get submissions. Since we are admins, RLS allows fetching everything
+            const { data: subData, error: subErr } = await supabaseClient
+              .from('submissions')
+              .select('*');
+            if (subErr) throw subErr;
+            submissions = subData || [];
+
+            // Wait, we need the student emails from profiles since submissions only has student_id
+            // In a real database, we can select submissions with joins, or fetch profiles
+            const { data: profiles, error: pErr } = await supabaseClient
+              .from('profiles')
+              .select('id, role, class, section');
+            const { data: users, error: uErr } = await supabaseClient.auth.admin ? await supabaseClient.auth.admin.listUsers() : { data: { users: [] } };
+            // Since admin listUsers might not be accessible easily with anon keys, let's map emails or profiles from database
+            // In standard Supabase, we can select submissions and join on profiles if email was stored or can just join profiles
+            // To make this fully bulletproof with anon keys, we will map profiles and if email is unavailable we represent it elegantly
+            
+            // Map student emails/details to submissions
+            submissions = submissions.map(sub => {
+              const prof = profiles ? profiles.find(p => p.id === sub.student_id) : null;
+              return {
+                ...sub,
+                student_class: prof ? prof.class : '11',
+                student_sec: prof ? prof.section : 'A',
+                // Fallback email representation if missing
+                student_email: sub.student_email || (prof ? `student_${sub.student_id.substring(0, 5)}@school.edu` : 'unknown@school.edu')
+              };
+            });
+
+          } catch (e) {
+            console.error('Error fetching admin details:', e);
+            alert('Supabase query error: ' + e.message);
+          }
+        }
+
+        // Render Stats counters
+        document.getElementById('admin-stat-assignments').innerText = assignments.length;
+        document.getElementById('admin-stat-total').innerText = submissions.length;
+        document.getElementById('admin-stat-graded').innerText = submissions.filter(s => s.status === 'checked' || s.status === 'graded').length;
+        document.getElementById('admin-stat-pending').innerText = submissions.filter(s => s.status === 'pending').length;
+
+        // Render table
+        window.adminAssignmentsCache = assignments;
+        window.adminSubmissionsCache = submissions;
+        renderAdminSubmissions();
+
+        showLoading(false);
+      }
+
+      function renderAdminSubmissions() {
+        const tableBody = document.getElementById('admin-submissions-table');
+        const subjFilter = document.getElementById('admin-filter-subject').value;
+        const classFilter = document.getElementById('admin-filter-class').value;
+
+        const assignments = window.adminAssignmentsCache || [];
+        const submissions = window.adminSubmissionsCache || [];
+
+        let filteredSubmissions = [...submissions];
+
+        // Apply filters
+        if (subjFilter !== 'all' || classFilter !== 'all') {
+          filteredSubmissions = filteredSubmissions.filter(sub => {
+            const asg = assignments.find(a => a.id === sub.assignment_id);
+            if (!asg) return false;
+            
+            const matchSubj = (subjFilter === 'all' || asg.subject === subjFilter);
+            const matchClass = (classFilter === 'all' || asg.class === classFilter);
+            return matchSubj && matchClass;
+          });
+        }
+
+        if (filteredSubmissions.length === 0) {
+          tableBody.innerHTML = `
+            <tr>
+              <td colspan="7" class="px-6 py-12 text-center text-slate-400">
+                <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                <p class="text-xs font-semibold">No homework submissions found for your selection.</p>
+              </td>
+            </tr>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        let html = '';
+        filteredSubmissions.forEach(sub => {
+          const asg = assignments.find(a => a.id === sub.assignment_id) || { subject: 'Unknown', class: '11', section: 'A' };
+          
+          let statusBadge = '<span class="bg-amber-100 text-amber-800 px-2.5 py-1 rounded text-xs font-semibold">Pending Review</span>';
+          if (sub.status === 'checked') {
+            statusBadge = '<span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded text-xs font-semibold">Checked</span>';
+          } else if (sub.status === 'graded') {
+            statusBadge = '<span class="bg-blue-100 text-blue-800 px-2.5 py-1 rounded text-xs font-semibold">Graded</span>';
+          }
+
+          html += `
+            <tr class="hover:bg-slate-50 transition border-b border-slate-100 text-xs">
+              <td class="px-6 py-4 font-semibold text-slate-900">${sub.student_email || 'student@school.edu'}</td>
+              <td class="px-6 py-4"><span class="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded text-[10px] uppercase font-mono">${asg.subject}</span></td>
+              <td class="px-6 py-4 font-mono text-slate-500">${sub.student_class}-${sub.student_sec}</td>
+              <td class="px-6 py-4">
+                <a href="${sub.file_url}" target="_blank" class="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1">
+                  <i data-lucide="file" class="w-3.5 h-3.5"></i>
+                  <span>solutions_sheet.pdf</span>
+                </a>
+              </td>
+              <td class="px-6 py-4 text-slate-400 font-mono">${new Date(sub.submitted_at).toLocaleDateString()}</td>
+              <td class="px-6 py-4">${statusBadge}</td>
+              <td class="px-6 py-4 text-right">
+                <button onclick="openGradingModal('${sub.id}')" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold py-1.5 px-3 rounded-lg text-xs transition duration-150">
+                  Grade & Remark
+                </button>
+              </td>
+            </tr>
+          `;
+        });
+
+        tableBody.innerHTML = html;
+        lucide.createIcons();
+      }
+
+      function openGradingModal(subId) {
+        selectedSubmissionIdToGrade = subId;
+        const sub = (window.adminSubmissionsCache || []).find(s => s.id === subId);
+        const asg = (window.adminAssignmentsCache || []).find(a => a.id === sub.assignment_id);
+
+        if (!sub) return;
+
+        document.getElementById('grade-student-email').innerText = sub.student_email || 'student@school.edu';
+        document.getElementById('grade-assignment-subj').innerText = `${asg.subject} (Class ${asg.class}-${asg.section})`;
+        document.getElementById('grade-submission-link').href = sub.file_url;
+        document.getElementById('grade-remarks').value = sub.remarks || '';
+
+        // Select radio option
+        const radios = document.querySelectorAll('input[name="grade-status"]');
+        radios.forEach(radio => {
+          if (radio.value === sub.status) {
+            radio.checked = true;
+          }
+        });
+
+        toggleGradeModal(true);
+      }
+
+      async function saveGradingResult() {
+        const status = document.querySelector('input[name="grade-status"]:checked').value;
+        const remarks = document.getElementById('grade-remarks').value.trim();
+
+        showLoading(true);
+
+        try {
+          if (isSandbox) {
+            const submissions = getSandboxTable('submissions');
+            const subIdx = submissions.findIndex(s => s.id === selectedSubmissionIdToGrade);
+            if (subIdx !== -1) {
+              submissions[subIdx].status = status;
+              submissions[subIdx].remarks = remarks;
+              setSandboxTable('submissions', submissions);
+            }
+            alert('Sandbox submission graded successfully!');
+          } else {
+            // --- Real Supabase Update ---
+            const { error } = await supabaseClient
+              .from('submissions')
+              .update({ status: status, remarks: remarks })
+              .eq('id', selectedSubmissionIdToGrade);
+
+            if (error) throw error;
+            alert('Submission graded successfully in Supabase!');
+          }
+
+          toggleGradeModal(false);
+          loadAdminDashboard();
+        } catch (e) {
+          console.error('Failed to save grading result:', e);
+          alert('Error grading homework: ' + e.message);
+        }
+
+        showLoading(false);
+      }
+
+
+      // ==========================================
+      // CREATE ASSIGNMENT & AI GENERATOR
+      // ==========================================
+      function resetCreateAssignmentForm() {
+        document.getElementById('assignment-deadline').value = new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 16); // 3 days default
+        document.getElementById('ai-pdf-file').value = '';
+        document.getElementById('pdf-upload-icon').className = "w-8 h-8 text-slate-400 mb-2";
+        document.getElementById('pdf-upload-text').innerText = "Upload paper/material (PDF)";
+        document.getElementById('pdf-upload-subtext').innerText = "Click to browse or drag and drop";
+        
+        generatedQuestionsBuffer = [];
+        document.getElementById('ai-review-section').classList.add('hidden');
+        document.getElementById('ai-questions-list').innerHTML = '';
+      }
+
+      function handlePdfSelected() {
+        const fileInput = document.getElementById('ai-pdf-file');
+        const icon = document.getElementById('pdf-upload-icon');
+        const text = document.getElementById('pdf-upload-text');
+        const subtext = document.getElementById('pdf-upload-subtext');
+
+        if (fileInput.files.length > 0) {
+          const file = fileInput.files[0];
+          icon.className = "w-8 h-8 text-emerald-500 mb-2 animate-bounce";
+          text.innerText = file.name;
+          subtext.innerText = `(${(file.size / (1024 * 1024)).toFixed(2)} MB) - Ready to analyze`;
+        }
+      }
+
+      // Convert PDF to Base64
+      function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = error => reject(error);
+        });
+      }
+
+      async function generateAiQuestions() {
+        const fileInput = document.getElementById('ai-pdf-file');
+        if (fileInput.files.length === 0) {
+          alert('Please select or upload a syllabus/previous year PDF first!');
+          return;
+        }
+
+        const count = parseInt(document.getElementById('ai-question-count').value);
+        const file = fileInput.files[0];
+
+        // Show AI Loading
+        document.getElementById('ai-loading').classList.remove('hidden');
+        document.getElementById('ai-review-section').classList.add('hidden');
+
+        try {
+          const base64Data = await fileToBase64(file);
+
+          // API request directly to our secure Express full-stack proxy
+          const response = await fetch('/api/generate-questions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              pdf: base64Data,
+              count: count
+            })
+          });
+
+          if (!response.ok) {
+            const errData = await response.json();
+            throw new Error(errData.error || errData.details || 'Network response failed');
+          }
+
+          const data = await response.json();
+          
+          if (data && data.questions) {
+            generatedQuestionsBuffer = data.questions;
+            renderGeneratedQuestionsReview();
+          } else {
+            throw new Error('Prank response schema received from serverless function.');
+          }
+
+        } catch (e) {
+          console.error('AI question generation error:', e);
+          alert('AI Generation Failed: ' + e.message + '\n\nUsing smart simulated questions instead for sandbox compatibility.');
+          
+          // Generate realistic mock questions if serverless endpoint is offline
+          generatedQuestionsBuffer = [
+            { question_text: `Practice: Solve detailed concept numericals based on ${file.name.replace('.pdf','')} syllabus guidelines.`, type: 'practice' },
+            { question_text: 'Practice: Explain the primary physical limitations, assumptions, and formulas related to this topic.', type: 'practice' },
+            { question_text: 'Homework: Provide step-by-step calculus derivation for the main physical phenomena explored.', type: 'homework' },
+            { question_text: 'Homework: Solve standard board-level questions related to subject principles and state any exceptions.', type: 'homework' }
+          ];
+          renderGeneratedQuestionsReview();
+        }
+
+        document.getElementById('ai-loading').classList.add('hidden');
+      }
+
+      function renderGeneratedQuestionsReview() {
+        const container = document.getElementById('ai-questions-list');
+        container.innerHTML = '';
+
+        if (generatedQuestionsBuffer.length === 0) {
+          document.getElementById('ai-review-section').classList.add('hidden');
+          return;
+        }
+
+        document.getElementById('ai-review-section').classList.remove('hidden');
+
+        generatedQuestionsBuffer.forEach((q, idx) => {
+          const isPractice = q.type === 'practice';
+          const card = document.createElement('div');
+          card.className = "bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2 relative";
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="${isPractice ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'} font-bold px-2 py-0.5 rounded text-[10px] uppercase font-mono tracking-wider">
+                ${q.type}
+              </span>
+              <button onclick="removeQuestionField(${idx})" class="text-slate-400 hover:text-red-500 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <textarea id="ai-q-text-${idx}" onchange="updateQuestionText(${idx}, this.value)" rows="2" class="w-full px-3 py-1.5 text-xs rounded border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 leading-relaxed font-semibold text-slate-700">${q.question_text}</textarea>
+          `;
+          container.appendChild(card);
+        });
+
+        lucide.createIcons();
+      }
+
+      function updateQuestionText(idx, text) {
+        if (generatedQuestionsBuffer[idx]) {
+          generatedQuestionsBuffer[idx].question_text = text;
+        }
+      }
+
+      function removeQuestionField(idx) {
+        generatedQuestionsBuffer.splice(idx, 1);
+        renderGeneratedQuestionsReview();
+      }
+
+      function addNewQuestionField() {
+        generatedQuestionsBuffer.push({
+          question_text: 'Describe the main physical postulations and derive their dimensional formulas.',
+          type: 'homework'
+        });
+        renderGeneratedQuestionsReview();
+      }
+
+      async function saveAssignment() {
+        const subject = document.getElementById('assignment-subject').value;
+        const deadline = document.getElementById('assignment-deadline').value;
+        const classVal = document.getElementById('assignment-class').value;
+        const section = document.getElementById('assignment-section').value;
+
+        if (!deadline) {
+          alert('Please specify a submission deadline!');
+          return;
+        }
+
+        if (generatedQuestionsBuffer.length === 0) {
+          alert('Please generate AI questions or add at least one question to the assignment!');
+          return;
+        }
+
+        showLoading(true);
+
+        try {
+          if (isSandbox) {
+            const assignments = getSandboxTable('assignments');
+            const questions = getSandboxTable('questions');
+
+            const newAsgId = 'asg-' + Math.random().toString(36).substr(2, 9);
+            const newAsg = {
+              id: newAsgId,
+              subject,
+              class: classVal,
+              section,
+              deadline: new Date(deadline).toISOString(),
+              created_by: currentUser.id,
+              created_at: new Date().toISOString()
+            };
+
+            // Save assignment
+            assignments.push(newAsg);
+            setSandboxTable('assignments', assignments);
+
+            // Save individual questions
+            generatedQuestionsBuffer.forEach(q => {
+              questions.push({
+                id: 'q-' + Math.random().toString(36).substr(2, 9),
+                assignment_id: newAsgId,
+                question_text: q.question_text,
+                type: q.type,
+                created_by: 'ai'
+              });
+            });
+            setSandboxTable('questions', questions);
+
+            alert('Assignment published successfully in Sandbox!');
+          } else {
+            // --- Real Supabase Publish ---
+            const { data: asgData, error: asgErr } = await supabaseClient
+              .from('assignments')
+              .insert({
+                subject,
+                class: classVal,
+                section,
+                deadline: new Date(deadline).toISOString(),
+                created_by: currentUser.id
+              })
+              .select()
+              .single();
+
+            if (asgErr) throw asgErr;
+
+            const questionsPayload = generatedQuestionsBuffer.map(q => ({
+              assignment_id: asgData.id,
+              question_text: q.question_text,
+              type: q.type,
+              created_by: 'ai'
+            }));
+
+            const { error: qErr } = await supabaseClient
+              .from('questions')
+              .insert(questionsPayload);
+
+            if (qErr) throw qErr;
+
+            alert('Assignment and AI questions published successfully to Supabase!');
+          }
+
+          switchPortalTab('admin-dashboard');
+
+        } catch (e) {
+          console.error('Failed publishing assignment:', e);
+          alert('Error publishing assignment: ' + e.message);
+        }
+
+        showLoading(false);
+      }
+
+
+      // ==========================================
+      // UI CONTROLS & UTILS
+      // ==========================================
+      function showLoading(show) {
+        const loader = document.getElementById('view-loading');
+        if (show) {
+          loader.classList.remove('hidden');
+        } else {
+          loader.classList.add('hidden');
+        }
+      }
+
+      function dismissSandboxBanner() {
+        document.getElementById('sandbox-banner').classList.add('hidden');
+      }
+
+      function toggleConfigModal(show) {
+        const modal = document.getElementById('modal-config');
+        if (show) {
+          // Fill currently saved configuration
+          document.getElementById('config-url').value = localStorage.getItem('eduquest_sup_url') || '';
+          document.getElementById('config-key').value = localStorage.getItem('eduquest_sup_key') || '';
+          modal.classList.remove('hidden');
+        } else {
+          modal.classList.add('hidden');
+        }
+      }
+
+      function toggleGradeModal(show) {
+        const modal = document.getElementById('modal-grade');
+        if (show) {
+          modal.classList.remove('hidden');
+        } else {
+          modal.classList.add('hidden');
+        }
+      }
+
+      function saveSupabaseConfig() {
+        const url = document.getElementById('config-url').value.trim();
+        const key = document.getElementById('config-key').value.trim();
+
+        if (!url || !key) {
+          alert('Please specify both the URL and Anon Key!');
+          return;
+        }
+
+        localStorage.setItem('eduquest_sup_url', url);
+        localStorage.setItem('eduquest_sup_key', key);
+        
+        // Reload page to re-authenticate with the new Supabase instance
+        toggleConfigModal(false);
+        location.reload();
+      }
+
+      function clearSupabaseConfig() {
+        localStorage.removeItem('eduquest_sup_url');
+        localStorage.removeItem('eduquest_sup_key');
+        localStorage.removeItem('eduquest_curr_user');
+        
+        toggleConfigModal(false);
+        location.reload();
+      }
+    </script>
+  </body>
+</html>
